@@ -33,6 +33,7 @@ const GROUP_OF: Record<string, ReportGroup> = {
   "gr-st-orders": "orders",
   "gr-mf-orders": "orders",
   "mf-lots": "orders",
+  cams: "orders",
   "ib-bonds": "orders",
   transactions: "orders",
   screenshot: "orders",
@@ -95,7 +96,7 @@ export const FIXES: Record<FixId, { title: string; steps: string; note: string }
   cams: {
     title: "Detailed CAS from CAMS / KFintech",
     steps:
-      "camsonline.com → Investors → Statements → CAS – CAMS+KFintech → Detailed, period 'Since inception', with your email. It arrives as a PDF.",
+      "camsonline.com → Investors → Statements → CAS – CAMS+KFintech → Detailed (includes transaction listing), Specific Period with the From date before your first purchase (e.g. 01-Jan-2015), with your email. It arrives as a PDF.",
     note: "Covers funds held directly with fund houses (folios). Its password is set by you on that page and is only used here to open the file.",
   },
   ind: {

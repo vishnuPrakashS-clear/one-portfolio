@@ -203,6 +203,7 @@ export const UPLOAD_KIND: Record<string, string> = {
   "zd-div": "Zerodha dividend report",
   divs: "Dividends (India)",
   "mf-lots": "Fund purchases (e.g. ELSS statement)",
+  cams: "CAMS + KFintech statement",
   "1042s": "Form 1042-S",
 };
 

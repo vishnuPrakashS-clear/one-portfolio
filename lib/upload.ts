@@ -17,6 +17,7 @@ import {
   type Trade,
 } from "@/lib/core/abroad";
 import { parseCAS, type CasResult, type PdfItem } from "@/lib/core/cas";
+import { applyCams, isCamsCAS, parseCamsCAS, type CamsResult } from "@/lib/core/cams";
 import { applyCAS } from "@/lib/core/india";
 import {
   applyInBonds,
@@ -146,7 +147,8 @@ type Parsed =
   | { name: string; kind: "report"; data: HoldingsReport; sortKey: string }
   | { name: string; kind: "transactions"; data: Trade[]; sortKey: string }
   | { name: string; kind: "cas"; data: CasResult; sortKey: string }
-  | { name: string; kind: "statement"; data: Statement; sortKey: string };
+  | { name: string; kind: "statement"; data: Statement; sortKey: string }
+  | { name: string; kind: "cams"; data: CamsResult; sortKey: string };
 export interface Pending {
   name: string;
   ex: Extracted;
@@ -178,25 +180,30 @@ const countEx = (ex: Extracted) =>
 
 export function describe(rec: Portfolio["imports"][number]) {
   const one = rec.count === 1;
-  const unit = /orders$/.test(rec.kind)
-    ? one
-      ? "order"
-      : "orders"
-    : rec.kind === "ib-cf"
+  const unit =
+    rec.kind === "cams"
       ? one
-        ? "payout"
-        : "payouts"
-      : rec.kind === "wint" || rec.kind === "ib-bonds"
+        ? "fund dated"
+        : "funds dated"
+      : /orders$/.test(rec.kind)
         ? one
-          ? "bond"
-          : "bonds"
-        : ["report", "cas", "gr-stocks", "gr-mf", "zd-hold"].includes(rec.kind)
+          ? "order"
+          : "orders"
+        : rec.kind === "ib-cf"
           ? one
-            ? "holding"
-            : "holdings"
-          : one
-            ? "trade"
-            : "trades";
+            ? "payout"
+            : "payouts"
+          : rec.kind === "wint" || rec.kind === "ib-bonds"
+            ? one
+              ? "bond"
+              : "bonds"
+            : ["report", "cas", "gr-stocks", "gr-mf", "zd-hold"].includes(rec.kind)
+              ? one
+                ? "holding"
+                : "holdings"
+              : one
+                ? "trade"
+                : "trades";
   return `${UPLOAD_KIND[rec.kind] || rec.kind}${rec.period ? " · up to " + fmtDate(rec.period) : ""}${rec.count ? ` · ${rec.count} ${unit}` : ""}`;
 }
 /** what an upload added, in a few words */
@@ -206,6 +213,7 @@ export function addedText(x: Portfolio["imports"][number]) {
   if (/^(gr|zd)-/.test(x.kind) && x.kind !== "zd-div") return `${x.count} holdings`;
   if (x.kind === "ib-cf") return `${x.count} payouts`;
   if (x.kind === "divs" || x.kind === "zd-div") return `${x.count} dividends`;
+  if (x.kind === "cams") return `${x.count} fund${x.count === 1 ? "" : "s"} dated`;
   if (x.kind === "mf-lots") return `${x.count} purchases`;
   if (x.kind === "hold-shot") return `${x.count} buy price${x.count === 1 ? "" : "s"}`;
   if (["wint", "bond-shot", "ib-bonds"].includes(x.kind)) return `${x.count} bond${x.count === 1 ? "" : "s"}`;
@@ -234,7 +242,7 @@ export async function handleFiles(
       // say what this file probably is and what to upload instead, rather than pointing at the AI helper
       const hint = /_ALL_\d{8}|tax|capital.?gain|p&?l/i.test(name)
         ? "this looks like a capital-gains or tax report, which One Portfolio doesn't need (it works out gains itself). For INDmoney US stocks, upload the Holdings Report and Trades Report from Global → My US Stocks → Reports."
-        : "One Portfolio doesn't recognise this report. It reads holdings and order-history reports from Groww, Zerodha, Wint, IndiaBonds and INDmoney (US stocks), and the CDSL/NSDL statement. The Upload page lists where to download each.";
+        : "One Portfolio doesn't recognise this report. It reads holdings and order-history reports from Groww, Zerodha, Wint, IndiaBonds and INDmoney (US stocks), the CDSL/NSDL statement and the CAMS + KFintech detailed statement. The Upload page lists where to download each.";
       res.errors.push(`${name}: ${hint}`);
       return;
     }
@@ -287,6 +295,17 @@ export async function handleFiles(
           parsed.push({ name: t.f.name, kind: "cas", data: cas, sortKey: "3" + (cas.asOf || "") });
           continue;
         }
+        const cams = parseCamsCAS(pdf.lines);
+        if (cams) {
+          parsed.push({ name: t.f.name, kind: "cams", data: cams, sortKey: "35" + (cams.to || "") });
+          continue;
+        }
+        if (isCamsCAS(pdf.lines)) {
+          res.errors.push(
+            `${t.f.name}: this is the CAMS + KFintech statement, but its fund transactions couldn't be read. Make sure you picked "Detailed (includes transaction listing)" on camsonline.com.`,
+          );
+          continue;
+        }
         const st = parseStatementLines(pdf.lines);
         if (st.holdings.length || st.tx.length)
           parsed.push({ name: t.f.name, kind: "statement", data: st, sortKey: "0" + (st.periodEnd || "") });
@@ -319,6 +338,15 @@ export async function handleFiles(
     } else if (p.kind === "statement") {
       ch = applyStatement(S, p.data);
       res.log.push(`${p.name}: statement for ${p.data.periodEnd}, ${ch.length} updates`, ...ch);
+    } else if (p.kind === "cams") {
+      ch = applyCams(S, p.data, p.name);
+      res.log.push(`${p.name}: CAMS + KFintech statement`, ...ch);
+      if (S.imports[S.imports.length - 1] === lastImp) {
+        res.errors.push(
+          `${p.name}: ${ch[0] || "nothing to add"}${p.data.odd.length ? ` (lines look like: ${p.data.odd.join(" | ")})` : ""}`,
+        );
+        continue;
+      }
     } else if (p.kind === "cas") {
       ch = applyCAS(S, p.data);
       res.log.push(`${p.name}: consolidated account statement`, ...ch);

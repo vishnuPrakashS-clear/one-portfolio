@@ -95,7 +95,12 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { auth: { persistSession: false } });
   const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   const { data: u } = jwt ? await sb.auth.getUser(jwt) : { data: null };
-  if (!u?.user) return json({ ok: false, error: "Sign in to get live prices." }, 401);
+  if (!u?.user) {
+    // scheduled jobs and checks send the job key instead of a sign-in
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+    const { data: k } = await admin.from("job_keys").select("secret").eq("name", "refresh-prices").maybeSingle();
+    if (!k || req.headers.get("x-job-key") !== k.secret) return json({ ok: false, error: "Sign in to get live prices." }, 401);
+  }
   let syms: string[] = [], deep = false;
   try {
     const b = await req.json();

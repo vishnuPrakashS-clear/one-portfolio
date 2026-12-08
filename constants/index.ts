@@ -194,7 +194,7 @@ export const UPLOAD_KIND: Record<string, string> = {
   wint: "Wint Wealth master report (bonds)",
   report: "Holdings Report",
   statement: "Account Statement",
-  transactions: "Order / Transactions Report",
+  transactions: "Trades / Transactions Report",
   screenshot: "Order screenshot",
   "bond-shot": "Bond screenshot (India)",
   "hold-shot": "Holdings screenshot (India)",

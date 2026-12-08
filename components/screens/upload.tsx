@@ -358,7 +358,7 @@ export function UploadScreen() {
       ? [
           {
             app: "INDmoney",
-            what: "US Stocks → Taxation Documents → Transactions Report",
+            what: "Global → My US Stocks → Reports → Holdings Report and Trades Report (full period)",
             gives: "each buy and sell abroad with its date",
             left: !lastImport(S, "transactions") || daysBetween(String(lastImport(S, "transactions")?.period), TODAY()) > 95 ? 1 : 0,
             tone: "act",

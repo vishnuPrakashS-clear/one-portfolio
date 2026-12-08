@@ -34,7 +34,7 @@ export function syncStatus(S: Portfolio | null, today: ISODate = TODAY()): SyncI
       "ind",
       "INDmoney",
       "US stocks Holdings Report",
-      "INDmoney → US Stocks → Taxation Documents → Holdings Report",
+      "INDmoney → Global → My US Stocks → Reports → Holdings Report",
       r ? String(r.period) : null,
       true,
     );

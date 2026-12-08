@@ -233,7 +233,7 @@ export async function handleFiles(
     if (!opts.ai) {
       // say what this file probably is and what to upload instead, rather than pointing at the AI helper
       const hint = /_ALL_\d{8}|tax|capital.?gain|p&?l/i.test(name)
-        ? "this looks like a capital-gains or tax report, which One Portfolio doesn't need (it works out gains itself). For INDmoney US stocks, upload the Holdings Report and Transactions Report from Global → My US Stocks → Reports."
+        ? "this looks like a capital-gains or tax report, which One Portfolio doesn't need (it works out gains itself). For INDmoney US stocks, upload the Holdings Report and Trades Report from Global → My US Stocks → Reports."
         : "One Portfolio doesn't recognise this report. It reads holdings and order-history reports from Groww, Zerodha, Wint, IndiaBonds and INDmoney (US stocks), and the CDSL/NSDL statement. The Upload page lists where to download each.";
       res.errors.push(`${name}: ${hint}`);
       return;

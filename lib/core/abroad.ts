@@ -139,12 +139,47 @@ const symOf = (s: unknown) =>
     .toUpperCase()
     .replace(/^LSE[~:\s]+/, "LSE~");
 
-/* ---------- INDmoney Holdings Report (.xls): {sym, since, q, avg} ---------- */
+/* ---------- INDmoney Holdings Report (.xls): {sym, since, q, avg} ----------
+   Two layouts: the older one ("Stock Symbol … Holding Since … Avg") and the 2026 one ("Holdings Details": As Of Date,
+   then Symbol · Name · Quantity · ($) Cost Price · ($) Invested Value · ($) Market Price · …), which also gives the
+   market price on the report date. */
 export interface HoldingsReport {
   asOf: ISODate | null;
-  rows: { sym: string; since: ISODate | null; q: number; avg: number }[];
+  rows: { sym: string; since: ISODate | null; q: number; avg: number; px?: number }[];
+}
+function rowsFromHoldingsDetails(aoa: Sheet): HoldingsReport | null {
+  const low = (c: Cell) => String(c ?? "").toLowerCase();
+  const hi = aoa.findIndex(
+    (r) => r && low(r[0]).trim() === "symbol" && r.some((c) => /quantity/.test(low(c))) && r.some((c) => /cost price/.test(low(c))),
+  );
+  if (hi < 0) return null;
+  const head = aoa[hi].map(low);
+  const col = (k: RegExp) => head.findIndex((c) => k.test(c));
+  const cQ = col(/quantity/),
+    cA = col(/cost price/),
+    cP = col(/market price/);
+  let asOf: ISODate | null = null;
+  for (const r of aoa.slice(0, hi)) if (r && /as of date|as on/i.test(String(r[0] ?? ""))) asOf = parseLooseDate(r[1]);
+  const num = (v: Cell) => parseFloat(String(v ?? "").replace(/[,$]/g, ""));
+  const rows: HoldingsReport["rows"] = [];
+  for (const r of aoa.slice(hi + 1)) {
+    if (!r || !r[0]) {
+      if (rows.length) break;
+      else continue;
+    }
+    const sym = symOf(r[0]);
+    if (/disclaimer/i.test(sym)) break;
+    const q = num(r[cQ]),
+      avg = num(r[cA]),
+      px = cP >= 0 ? num(r[cP]) : NaN;
+    if (!sym || !(q > 0)) continue;
+    rows.push({ sym, since: null, q, avg, ...(px > 0 ? { px } : {}) });
+  }
+  return rows.length ? { asOf, rows } : null;
 }
 export function rowsFromHoldingsSheet(aoa: Sheet): HoldingsReport | null {
+  const details = rowsFromHoldingsDetails(aoa);
+  if (details) return details;
   const hi = aoa.findIndex(
     (r) =>
       r &&
@@ -185,6 +220,11 @@ export function applyHoldingsReport(state: Portfolio, rep: HoldingsReport, impor
     const h = getH(state, r.sym);
     h.reportQty = r.q;
     h.reportAt = when;
+    // the 2026 report carries the market price on its date: use it unless a newer price is already in
+    if (r.px && (!h.priceAt || h.priceAt <= when)) {
+      h.price = r.px;
+      h.priceAt = when;
+    }
     const q0 = qtyOf(h),
       c0 = costOf(h);
     if (!h.lots.length) {

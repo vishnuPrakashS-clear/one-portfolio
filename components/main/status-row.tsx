@@ -4,7 +4,8 @@ import { usePortfolio } from "@/components/providers/portfolio-provider";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { Icon } from "@/components/sub/icon";
-import { fmtDate, TODAY } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
+import { syncStatus } from "@/lib/sync";
 
 const SRC_NAME: Record<string, string> = {
   grSt: "Groww stocks holdings",
@@ -26,8 +27,11 @@ function DataAge() {
   );
   if (!dates.length) return null;
   const newest = dates.sort().at(-1)!;
-  const days = Math.floor((Date.parse(TODAY()) - Date.parse(newest)) / 864e5);
-  const old = days > 14;
+  // the most out-of-date holdings report decides the warning: one old report means its buys and sales are missing
+  const behind = syncStatus(S)
+    .filter((x) => x.stale)
+    .sort((a, b) => (b.days ?? 999) - (a.days ?? 999))[0];
+  const old = !!behind;
   const list = Object.entries(I.src || {})
     .filter(([, v]) => (v as { asOf?: string } | undefined)?.asOf)
     .map(([k, v]) => `${SRC_NAME[k] || k}: ${fmtDate((v as { asOf: string }).asOf)}`);
@@ -42,8 +46,7 @@ function DataAge() {
     >
       <Icon name="clock" className="size-3.5 shrink-0" />
       <span className="truncate">
-        Data from {fmtDate(newest)}
-        {old ? ` · ${days} days old` : ""}
+        {behind ? `${behind.app} ${behind.report.toLowerCase()}: ${behind.days ?? "?"} days old` : `Data from ${fmtDate(newest)}`}
       </span>
       {old && (
         <Link href="/upload" className="shrink-0 font-semibold text-warn-ink underline underline-offset-2">

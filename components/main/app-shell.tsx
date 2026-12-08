@@ -7,6 +7,7 @@ import { LockScreen } from "@/components/auth/lock-screen";
 import { HoldingSheet } from "@/components/sub/holding-sheet";
 import { StatusRow } from "./status-row";
 import { SectionTabs } from "./section-tabs";
+import { SyncPrompt } from "./sync-prompt";
 import { PasswordDialog, ResultDialog, Toasts } from "./dialogs";
 
 /** decides what's on screen: sign-in, the lock, a loading line, or the screens */
@@ -29,6 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ResultDialog />
       <PasswordDialog />
       <Toasts />
+      <SyncPrompt />
     </main>
   );
 }

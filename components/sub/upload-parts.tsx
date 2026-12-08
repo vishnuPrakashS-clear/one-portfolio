@@ -13,6 +13,7 @@ import type { ImportRecord } from "@/types/portfolio";
 import { Card, CardHead, Chip } from "./ui";
 import { Icon, type IconName } from "./icon";
 import { cn } from "@/lib/utils";
+import { syncStatus, SYNC_DAYS } from "@/lib/sync";
 
 const when = (at?: string) =>
   at ? new Date(at).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
@@ -210,6 +211,37 @@ export function MissingDates() {
           );
         })}
       </div>
+    </Card>
+  );
+}
+
+/** how far each holdings report is behind its app; prices update daily, holdings only with a new upload */
+export function SyncCard() {
+  const { S } = usePortfolio();
+  const items = syncStatus(S);
+  if (!items.length) return null;
+  const stale = items.filter((x) => x.stale).length;
+  return (
+    <Card>
+      <CardHead
+        title={<>Keep in sync with your apps {stale ? <Chip tone="wait">{stale} behind</Chip> : <Chip tone="good">Up to date</Chip>}</>}
+        note={`Prices update by themselves every weekday evening. Buys and sales only arrive with a fresh holdings report, so upload these at least once a week (older than ${SYNC_DAYS} days is flagged).`}
+      />
+      <ul className="grid gap-2 md:grid-cols-2">
+        {items.map((x) => (
+          <li key={x.id} className={cn("grid gap-0.5 rounded-[14px] p-3.5", x.stale ? "bg-warn-wash" : "bg-tint")}>
+            <span className="flex flex-wrap items-baseline justify-between gap-2">
+              <b className="text-[14.5px] text-ink">
+                {x.app} · {x.report}
+              </b>
+              <span className={cn("num text-[12.5px] font-semibold", x.stale ? "text-warn-ink" : "text-gain-ink")}>
+                {x.asOf ? `${fmtDate(x.asOf)} · ${x.days}d` : "never"}
+              </span>
+            </span>
+            <span className="text-[13px] text-body">{x.where}</span>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

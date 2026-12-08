@@ -150,6 +150,15 @@ async function refreshRow(sb: Sb, rowId: string, dry: boolean) {
           else india_watch[w.key] = { ...(india_watch[w.key] || {}), miss: input.today };
         }
       }
+      // exchange-traded funds (ETF, BeES) trade on NSE like shares: with no fund NAV, use their market close
+      if (!v && /\bETF\b|BEES/i.test(w.name)) {
+        const nse = w.nse || (w.isin && NSE_BY_ISIN[w.isin]) || (canLookUp() ? await nseFind(w.name, w.isin) : null);
+        const y = nse ? await yahoo(nse + ".NS") : null;
+        if (y && y.price > 0 && fresh(y.at)) {
+          v = { p: y.price, at: y.at };
+          if (nse !== w.nse) india_watch[w.key] = { ...(india_watch[w.key] || {}), nse, miss: "" };
+        }
+      }
       if (!v) why[w.name] = why[w.name] || (code ? `fund code ${code} has no recent NAV` : "fund not found");
     }
     if (!v || !fresh(v.at)) { skipped.push(w.name); return; }

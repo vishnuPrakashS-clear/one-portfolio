@@ -4,7 +4,7 @@
    month (both read from your statements), and lets you slide the monthly amount, the years and a yearly step-up to see
    the result at once. Big answer first; then how it builds year by year, ready answers for 5, 10, 15, 20 and 25 years,
    and what-ifs. */
-import { GoalSection } from "./goals";
+import { GoalCard, RateCard, YearBars } from "@/components/sub/future-parts";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePortfolio } from "@/components/providers/portfolio-provider";
@@ -23,7 +23,7 @@ const CASES = [
 const MILESTONES = [5, 10, 15, 20, 25];
 const KEY = "op-future";
 
-type Inputs = { monthly: number; years: number; step: number; k: 0 | 1 | 2; real: boolean };
+type Inputs = { monthly: number; years: number; step: number; k: 0 | 1 | 2; real: boolean; custom?: boolean };
 
 function Slider({
   label,
@@ -122,73 +122,6 @@ function Ring({ g, s }: { g: Growth; s: (v: number) => string }) {
   );
 }
 
-/** bars by year: what you put in, and growth on top; hover or tap a bar for its numbers */
-function YearBars({ g, s, adj }: { g: Growth; s: (v: number) => string; adj: (v: number, y: number) => number }) {
-  const [sel, setSel] = useState<number | null>(null);
-  const pts = g.years.slice(1);
-  const max = Math.max(...pts.map((p) => adj(p.value, p.y)), 1);
-  const show = sel ?? pts.length - 1;
-  const p = pts[show];
-  const every = pts.length > 20 ? 5 : pts.length > 10 ? 2 : 1;
-  return (
-    <div className="grid gap-3">
-      {p && (
-        <p className="num text-[14px] text-body">
-          <b className="text-ink">Year {p.y}</b> ({new Date().getFullYear() + p.y}): worth{" "}
-          <b className="text-ink">{s(adj(p.value, p.y))}</b>, of which you put in {s(adj(p.put, p.y))} and growth is{" "}
-          <b className="text-gain-ink">{s(adj(p.value - p.put, p.y))}</b>
-        </p>
-      )}
-      <div
-        className="flex h-[220px] items-end gap-[3px]"
-        onPointerLeave={() => setSel(null)}
-        role="img"
-        aria-label="Value at the end of each year"
-      >
-        {pts.map((q, i) => {
-          const v = adj(q.value, q.y),
-            put = adj(q.put, q.y);
-          return (
-            <button
-              key={q.y}
-              type="button"
-              onPointerEnter={() => setSel(i)}
-              onFocus={() => setSel(i)}
-              onClick={() => setSel(i)}
-              aria-label={`Year ${q.y}: ${s(v)}`}
-              className={cn(
-                "flex h-full min-w-0 flex-1 cursor-pointer flex-col justify-end rounded-t-md",
-                i === show && "ring-2 ring-lime-2 ring-offset-2 ring-offset-card",
-              )}
-            >
-              <i className="block w-full rounded-t-[4px] bg-lime-2" style={{ height: `${(100 * Math.max(0, v - put)) / max}%` }} />
-              <i className="block w-full bg-[#0ea5e9]/70" style={{ height: `${(100 * put) / max}%` }} />
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex gap-[3px] text-center text-[11px] text-muted">
-        {pts.map((q) => (
-          <span key={q.y} className="min-w-0 flex-1">
-            {q.y % every === 0 || q.y === 1 ? q.y : ""}
-          </span>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-4 text-[12.5px] text-muted">
-        <span className="inline-flex items-center gap-1.5">
-          <i className="size-2.5 rounded-sm bg-[#0ea5e9]/70" />
-          Money put in (today&apos;s value + what you add)
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <i className="size-2.5 rounded-sm bg-lime-2" />
-          Growth
-        </span>
-        <span>Years from now</span>
-      </div>
-    </div>
-  );
-}
-
 export function FutureScreen({ focus }: { focus?: "goal" } = {}) {
   // /goals lands on the goal section of this page
   useEffect(() => {
@@ -206,7 +139,8 @@ export function FutureScreen({ focus }: { focus?: "goal" } = {}) {
     }
   }, []);
   const [x, setX] = useState<Inputs>({
-    monthly: saved?.monthly ?? (seen || 10000),
+    monthly: saved?.custom && saved.monthly != null ? saved.monthly : seen || 10000,
+    custom: !!saved?.custom,
     years: saved?.years ?? 10,
     step: saved?.step ?? 0,
     k: saved?.k ?? 1,
@@ -289,7 +223,7 @@ export function FutureScreen({ focus }: { focus?: "goal" } = {}) {
             max={100000}
             step={500}
             show={m(x.monthly)}
-            onChange={(v) => set({ monthly: v })}
+            onChange={(v) => set({ monthly: v, custom: true })}
             marks={["₹0", "₹25k", "₹50k", "₹75k", "₹1L"]}
           />
           <Slider
@@ -333,21 +267,35 @@ export function FutureScreen({ focus }: { focus?: "goal" } = {}) {
             </div>
           </div>
           <p className="text-[12.5px] text-muted">
-            Starts from your {s(today)} today. {seen ? `Your statements show about ${m(seen)} going in each month. ` : ""}
-            Yearly returns are blended from your mix of funds, stocks, bonds and US stocks.
+            Starts from your {s(today)} today.{" "}
+            {seen ? (
+              x.monthly === seen ? (
+                <>The monthly amount is what your statements show going in ({m(seen)}). </>
+              ) : (
+                <>
+                  Your statements show {m(seen)} a month.{" "}
+                  <button type="button" className="font-semibold text-lime underline" onClick={() => set({ monthly: seen, custom: false })}>
+                    Use {m(seen)}
+                  </button>{" "}
+                </>
+              )
+            ) : null}
+            The yearly rate is a blend of your mix, explained below.
           </p>
         </div>
       </section>
 
-      <GoalSection />
-
       <Card>
         <CardHead
           title="How it builds, year by year"
-          note="Tap or hover a year. Early years are mostly your money; later, growth does most of the work."
+          note="Each bar is the end of a year: grey is what you have today, blue what you add, green the growth. Tap a bar for its sum."
         />
-        <YearBars g={g} s={s} adj={adj} />
+        <YearBars g={g} x={x} today={today} s={s} m={m} adj={adj} />
       </Card>
+
+      <GoalCard today={today} x={x} rates={rates} m={m} s={s} onUse={(v) => set({ monthly: v, custom: true })} />
+
+      <RateCard model={model} k={x.k} s={s} />
 
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <Card>

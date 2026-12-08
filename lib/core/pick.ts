@@ -273,7 +273,10 @@ export function pickBest(
    getting money in proportion to how far it is below target, weighted by its score, never more than its gap until every
    gap is filled. A whole-share fund gets 1+ shares only when its share of the money covers most of a share; otherwise it
    sits out and its money goes to the rest. Orders under $2 are folded into the others. */
-export function splitAmount(picks: Pick[], amount: number, exclude: ReadonlySet<string> = new Set()): Pick[] {
+/** INDmoney keeps about 0.3% of the buying power aside on each order (its "maximum order value"), so the split leaves that out */
+export const BUY_BUFFER = 0.003;
+export function splitAmount(picks: Pick[], wallet: number, exclude: ReadonlySet<string> = new Set()): Pick[] {
+  const amount = Math.floor(wallet * (1 - BUY_BUFFER) * 100) / 100;
   const out = picks.map((p) => ({ ...p, usd: 0, units: null as number | null, limit: null as number | null }));
   const seen = new Set<string>();
   let pool = out.filter(

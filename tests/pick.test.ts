@@ -109,7 +109,8 @@ describe("splitting the wallet", () => {
     expect(by["VOO"]).toBe(0);
     expect(by["LSE~COPX"]).toBe(0);
     expect(by["LSE~CSPX"]).toBeGreaterThan(by["LSE~IJPA"]);
-    expect(by["LSE~CSPX"] + by["LSE~IJPA"]).toBeCloseTo(104.8, 1);
+    // INDmoney keeps 0.3% aside: $104.80 leaves $104.48 to split
+    expect(by["LSE~CSPX"] + by["LSE~IJPA"]).toBeCloseTo(104.48, 1);
     expect(by["LSE~CSPX"]).toBeLessThanOrEqual(84);
   });
   test("a whole-share fund with a big enough gap gets 1 share and the rest is split", async () => {

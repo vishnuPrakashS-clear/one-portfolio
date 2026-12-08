@@ -65,7 +65,7 @@ export function PickCard() {
     <Card id="pick" className="scroll-mt-24">
       <CardHead
         title="Which should I buy?"
-        note="Type the tickers you're considering and the money in your INDmoney wallet. Each is checked against your plan with live prices."
+        note="Type the tickers you're considering and the money in your INDmoney wallet. Each is checked against your plan with live prices. About 0.3% is left aside, because INDmoney caps each order a little below your buying power."
       />
       <form onSubmit={(e) => void run(e)} className="grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_auto] md:items-end">
         <label className="grid gap-1.5">

@@ -332,7 +332,8 @@ export function splitAmount(picks: Pick[], amount: number, exclude: ReadonlySet<
   }
   for (const p of out) {
     if (!p.usd || !p.price) continue;
-    p.limit = +(p.price * 1.002).toFixed(2);
+    // a buy limit never above the market price: it fills at this price or lower
+    p.limit = Math.floor(p.price * 100) / 100;
     if (!WHOLE[p.sym]) p.units = Math.floor((p.usd / p.limit) * 10000) / 10000;
   }
   return out;

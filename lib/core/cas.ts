@@ -188,6 +188,8 @@ export function parseCAS(pages: PdfItem[][]): CasResult | null {
   out.history.sort((a, b) => a.m.localeCompare(b.m));
   return out.holdings.length ? out : null;
 }
+/** the Wint Wealth demat, under any of its names (FourDegreeWater, later Wint Securities) */
+export const isWintAcct = (a: string | null | undefined) => /wint|fourdegreewater/i.test(String(a || ""));
 export function casAcct(a: string | null): string {
   if (!a) return "Other";
   const s = a.toUpperCase();
@@ -197,7 +199,7 @@ export function casAcct(a: string | null): string {
       ? "Zerodha"
       : /INDSTOCKS/.test(s)
         ? "INDstocks"
-        : /FOURDEGREEWATER/.test(s)
+        : /FOURDEGREEWATER|WINT/.test(s)
           ? "Wint Wealth (NSDL)"
           : /UPSTOX|RKSV/.test(s)
             ? "Upstox"

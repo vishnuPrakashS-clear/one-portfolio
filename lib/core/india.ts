@@ -6,7 +6,7 @@ import { inr, sgn } from "@/lib/format";
 import { xirr } from "@/lib/core/xirr";
 import { noteImport } from "@/lib/core/abroad";
 import type { CasResult } from "@/lib/core/cas";
-import { casClass } from "@/lib/core/cas";
+import { casClass, isWintAcct } from "@/lib/core/cas";
 import { issuerKey, lotsByCompany } from "@/lib/core/corp";
 
 /** NSE symbols for listed holdings (the daily refresh looks up any it doesn't know) */
@@ -192,7 +192,9 @@ export function indHoldings(I: IndiaState, today: ISODate = TODAY()): IndHolding
       iType: r.iType,
     });
     if (newer(src.wint)) {
-      out = out.filter((h) => h.acct !== WA);
+      // the report replaces the statement's Wint bonds (whatever the statement calls that demat: older ones say
+      // FourDegreeWater, newer ones Wint Securities); bonds that matured since the statement drop out
+      out = out.filter((h) => !isWintAcct(h.acct));
       for (const r of src.wint.rows) {
         const c = casByIsin[r.isin];
         out.push({
@@ -217,7 +219,7 @@ export function indHoldings(I: IndiaState, today: ISODate = TODAY()): IndHolding
       }
     } else
       for (const h of out) {
-        const r = h.acct === WA && by[h.isin];
+        const r = isWintAcct(h.acct) && by[h.isin];
         if (!r || Math.abs(r.units - h.units) > 1e-6) continue; // a newer statement: keep its value, add what Wint knows
         Object.assign(h, {
           name: r.name,

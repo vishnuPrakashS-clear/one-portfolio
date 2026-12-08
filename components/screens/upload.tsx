@@ -10,6 +10,7 @@ import { daysBetween, fmtDate, iso, TODAY } from "@/lib/dates";
 import { inr, tk } from "@/lib/format";
 import { makeLock, pinMatches, pinProblem } from "@/lib/pin";
 import { cloudErr } from "@/lib/supabase";
+import { isWintAcct } from "@/lib/core/cas";
 import { Card, CardHead, Chip, Hero } from "@/components/sub/ui";
 import { Icon } from "@/components/sub/icon";
 import { Modal } from "@/components/main/dialogs";
@@ -301,7 +302,9 @@ export function UploadScreen() {
   const d0 = new Date(TODAY() + "T00:00:00Z"),
     lastMonthEnd = iso(d0.getUTCFullYear(), d0.getUTCMonth(), 0),
     cas = lastImport(S, "cas");
-  const need = (acct: string, types: string[]) => H.filter((h) => h.acct === acct && types.includes(h.type) && h.cost == null).length;
+  const need = (acct: string, types: string[]) =>
+    H.filter((h) => (acct === "Wint Wealth (NSDL)" ? isWintAcct(h.acct) : h.acct === acct) && types.includes(h.type) && h.cost == null)
+      .length;
   const guide = [
     {
       app: "CDSL / NSDL",

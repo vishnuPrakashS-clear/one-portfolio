@@ -7,6 +7,8 @@ import type { User } from "@supabase/supabase-js";
 import type { Goal, PinLock, PlanPrefs, Portfolio } from "@/types/portfolio";
 import { PLAN_DEFAULT } from "@/constants";
 import { adopt, freshState } from "@/lib/core/abroad";
+import { corpItems, corpStale, parseActions } from "@/lib/core/corp";
+import { TODAY } from "@/lib/dates";
 import { buildModel, type Model } from "@/lib/model";
 import {
   aiSetup,
@@ -16,6 +18,7 @@ import {
   cloudLoad,
   cloudSave,
   cloudStamp,
+  corpActions,
   refreshPricesNow,
   sb,
   type AiHelper,
@@ -311,6 +314,36 @@ export function PortfolioProvider({ children }: { children: ReactNode }) {
       evs.forEach((e) => removeEventListener(e, touch, { capture: true }));
     };
   }, [armIdle, bump, lockNow]);
+
+  // bonus issues, splits and demergers from NSE: looked up when the order history has companies not checked yet, or every 3 days
+  const corpTried = useRef("");
+  useEffect(() => {
+    const S = SRef.current,
+      I = S?.india;
+    if (mode !== "sb" || locked || !I || !corpStale(I, TODAY())) return;
+    const items = corpItems(I),
+      sig = TODAY() + "|" + items.map((x) => x.key).join(",");
+    if (corpTried.current === sig) return;
+    corpTried.current = sig;
+    void corpActions(items)
+      .then((res) => {
+        const T = SRef.current;
+        if (!T?.india || lockedRef.current) return;
+        const old = T.india.corp?.by || {},
+          by = { ...old };
+        for (const [k, v] of Object.entries(res)) {
+          // no symbol yet (looked up on a later visit) or NSE busy (no list): keep what was known
+          if (!v.sym) continue;
+          if (v.acts || !old[k]) by[k] = { sym: v.sym, acts: v.acts ? parseActions(v.acts) : old[k]?.acts || [] };
+        }
+        T.india.corp = { at: TODAY(), by };
+        dirty();
+        bump();
+      })
+      .catch(() => {
+        /* offline or NSE unreachable: dates stay as they are, and the next load tries again */
+      });
+  }, [mode, locked, version, bump, dirty]);
 
   const mutate = useCallback(
     (fn: (S: Portfolio) => void) => {

@@ -236,6 +236,15 @@ export interface LiveQuotes {
   fx: { rate: number; at: string } | null;
   fetchedAt: string;
 }
+/** bonus issues, splits and demergers from NSE, for the companies in the order history */
+export async function corpActions(
+  items: { key: string; isin: string; name: string; nse?: string }[],
+): Promise<Record<string, { sym: string | null; acts: { s: string; ex: string; rec: string }[] | null }>> {
+  const { data, error } = await sb().functions.invoke("corp-actions", { body: { items } });
+  if (error) throw error;
+  if (!data?.ok) throw new Error(data?.error || "No corporate actions came back");
+  return data.res;
+}
 export async function liveQuotes(syms: string[], metrics = false): Promise<LiveQuotes> {
   const { data, error } = await sb().functions.invoke("live-quotes", { body: { syms, metrics } });
   if (error) throw error;

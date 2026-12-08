@@ -7,6 +7,7 @@ import { xirr } from "@/lib/core/xirr";
 import { noteImport } from "@/lib/core/abroad";
 import type { CasResult } from "@/lib/core/cas";
 import { casClass } from "@/lib/core/cas";
+import { issuerKey, lotsByCompany } from "@/lib/core/corp";
 
 /** NSE symbols for listed holdings (the daily refresh looks up any it doesn't know) */
 export const IN_NSE: Record<string, string> = {
@@ -238,7 +239,7 @@ export function indHoldings(I: IndiaState, today: ISODate = TODAY()): IndHolding
     }
   }
   // purchase dates from order histories (FIFO)
-  attachLots(out, src);
+  attachLots(out, src, I, today);
   // bonds bought elsewhere (e.g. on INDmoney) but held in another demat: platform label and buy price
   for (const h of out)
     if (h.type === "bond") {
@@ -381,12 +382,12 @@ function fifoLots(orders: OrderRow[]): { d: ISODate; q: number; p: number }[] {
   }
   return lots;
 }
-function attachLots(out: IndHolding[], src: IndiaSources) {
+function attachLots(out: IndHolding[], src: IndiaSources, I: IndiaState, today: ISODate) {
   if (src.grStO) {
-    const by: Record<string, OrderRow[]> = {};
-    for (const o of src.grStO.rows) (by[o.isin || ""] = by[o.isin || ""] || []).push(o);
-    for (const h of out.filter((x) => x.acct === "Groww" && x.type !== "mf" && by[x.isin])) {
-      const lots: IndLot[] = fifoLots(by[h.isin]);
+    // orders grouped by company (a split changes the ISIN, not the company), with bonus, split and demerger shares added
+    const by = lotsByCompany(src.grStO.rows, I.corp, today);
+    for (const h of out.filter((x) => x.acct === "Groww" && x.type !== "mf" && by[issuerKey(x.isin)])) {
+      const lots: IndLot[] = by[issuerKey(h.isin)].map((l) => ({ ...l }));
       let got = lots.reduce((a, l) => a + l.q, 0);
       while (got > h.units + 1e-6 && lots.length) {
         const l = lots[0],

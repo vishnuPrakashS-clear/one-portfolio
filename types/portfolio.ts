@@ -291,6 +291,8 @@ export interface IndiaState {
   mfLots?: Record<string, { d: ISODate; q: number; p: number | null }[]>;
   stLots?: Record<string, { d: ISODate; q: number; p: number | null; tag?: string | null }[]>;
   divs?: Dividend[];
+  /** bonus issues, splits and demergers of the shares in the order history (from NSE) */
+  corp?: import("@/lib/core/corp").CorpState;
 }
 
 /* ---------- the whole document ---------- */

@@ -19,3 +19,13 @@ describe("order histories add up across uploads", () => {
     expect(again.rows).toHaveLength(2);
   });
 });
+
+test("two order-history files recorded on the same day are both kept", async () => {
+  const { freshState, noteImport } = await import("@/lib/core/abroad");
+  const S = freshState();
+  noteImport(S, { kind: "gr-mf-orders", period: "2026-12-08", count: 7, file: "MF_2024-25.xlsx" });
+  noteImport(S, { kind: "gr-mf-orders", period: "2026-12-08", count: 9, file: "MF_2023-24.xlsx" });
+  expect(S.imports.filter((x) => x.kind === "gr-mf-orders")).toHaveLength(2);
+  noteImport(S, { kind: "gr-mf-orders", period: "2026-12-08", count: 7, file: "MF_2024-25.xlsx" }); // the same file again replaces itself
+  expect(S.imports.filter((x) => x.kind === "gr-mf-orders")).toHaveLength(2);
+});

@@ -301,7 +301,7 @@ export async function handleFiles(
   parsed.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
   const today = TODAY();
   for (const p of parsed) {
-    const nImp = S.imports.length;
+    const lastImp = S.imports[S.imports.length - 1];
     let ch: string[];
     if (p.kind === "india-sheet") {
       if (!S.india) {
@@ -310,7 +310,9 @@ export async function handleFiles(
       }
       ch = applyIndiaSheet(S, p.data, p.name);
       res.log.push(`${p.name}: ${KIND_IN[p.data.kind] || "Indian report"}`, ...ch);
-      if (S.imports.length === nImp && ch.length) {
+      // nothing was recorded (e.g. no CAS yet): the first line says why. A new record, even one that replaced an older
+      // record of the same report, means it went in
+      if (S.imports[S.imports.length - 1] === lastImp && ch.length) {
         res.errors.push(`${p.name}: ${ch[0]}`);
         continue;
       }

@@ -587,14 +587,23 @@ export function applyIndiaSheet(state: Portfolio, rep: IndiaSheet, fname: string
       `Still to come: ${inr(fut.reduce((s, r) => s + r.int, 0))} interest + ${inr(fut.reduce((s, r) => s + r.prin, 0))} principal`,
     ];
   }
-  const asOf = rep.asOf || today;
+  // order histories carry no report date: date them by their last order, so an older year reads as that year
+  const lastOrder =
+    rep.kind === "gr-st-orders" || rep.kind === "gr-mf-orders"
+      ? rep.rows
+          .map((r) => r.d)
+          .sort()
+          .at(-1)
+      : undefined;
+  const asOf = rep.asOf || lastOrder || today;
   if (rep.kind === "gr-stocks") I.src.grSt = { asOf, rows: rep.rows, file: fname };
   else if (rep.kind === "zd-hold") I.src.zd = { asOf, rows: rep.rows, file: fname };
   else if (rep.kind === "gr-mf") I.src.grMF = { asOf, rows: rep.rows, file: fname };
   else if (rep.kind === "gr-st-orders") I.src.grStO = mergeOrders(I.src.grStO, asOf, rep.rows, fname);
   else if (rep.kind === "gr-mf-orders") I.src.grMFO = mergeOrders(I.src.grMFO, asOf, rep.rows, fname);
   else if (rep.kind === "wint") I.src.wint = { asOf, rows: rep.rows, file: fname, flows: rep.flows, paid: rep.paid, ytmAll: rep.ytmAll };
-  noteImport(state, { kind: rep.kind, period: asOf, count: rep.rows.length });
+  // each file is its own record, so several order-history years uploaded on the same day all count
+  noteImport(state, { kind: rep.kind, period: asOf, count: rep.rows.length, file: fname });
   buildWatch(I);
   const eff = indHoldings(I);
   const withCost = eff.filter((h) => h.cost != null).length,

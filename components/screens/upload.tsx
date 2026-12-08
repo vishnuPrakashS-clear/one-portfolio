@@ -14,6 +14,7 @@ import { Card, CardHead, Chip, Hero } from "@/components/sub/ui";
 import { Icon } from "@/components/sub/icon";
 import { Modal } from "@/components/main/dialogs";
 import { MissingDates, ReportsByKind } from "@/components/sub/upload-parts";
+import { PricesCard } from "@/components/screens/home";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/lib/hooks";
 
@@ -424,6 +425,7 @@ export function UploadScreen() {
       )}
       <MissingDates />
       <ReportsByKind />
+      <PricesCard />
       <Card>
         <CardHead
           title={<>App lock {S?.lock ? <Chip tone="good">On</Chip> : <Chip>Off</Chip>}</>}

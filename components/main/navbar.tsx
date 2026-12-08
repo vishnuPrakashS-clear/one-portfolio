@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { usePortfolio } from "@/components/providers/portfolio-provider";
-import { NAV } from "@/constants";
+import { NAV_GROUPS, groupOf } from "@/constants";
 import { Icon } from "@/components/sub/icon";
 import { cn } from "@/lib/utils";
 import { setTheme, useTheme } from "@/lib/theme";
 import type { IconName } from "@/components/sub/icon";
-
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path.startsWith(href));
 
 function Logo() {
   return (
@@ -27,25 +24,9 @@ function Logo() {
 export function Navbar() {
   const path = usePathname() || "/";
   const { user, S, cur, setCur, lockNow, signOut, locked } = usePortfolio();
-  const [moreOn, setMoreOn] = useState<string | null>(null);
   const theme = useTheme();
-  const more = moreOn === path,
-    setMore = (v: boolean | ((x: boolean) => boolean)) => setMoreOn((typeof v === "function" ? v(more) : v) ? path : null);
-  useEffect(() => {
-    if (!more) return;
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMoreOn(null);
-    };
-    addEventListener("keydown", k);
-    return () => removeEventListener("keydown", k);
-  }, [more]);
   if (!user || locked) return null;
-  const main = NAV.filter((n) => !n.more),
-    extra = NAV.filter((n) => n.more);
-  const phoneMain = main.filter((n) => !n.moreOnPhone),
-    phoneMore = NAV.filter((n) => n.more || n.moreOnPhone);
-  const moreActive = phoneMore.some((n) => isActive(path, n.href));
-
+  const active = groupOf(path)?.id;
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-line bg-card pt-[env(safe-area-inset-top)]">
@@ -53,22 +34,30 @@ export function Navbar() {
           <Logo />
           <nav
             aria-label="Sections"
-            className="hidden min-w-0 flex-1 [scrollbar-width:none] justify-center gap-0.5 overflow-x-auto sm:flex"
+            className="isolate hidden min-w-0 flex-1 [scrollbar-width:none] items-center justify-center gap-1 overflow-x-auto py-3 sm:flex"
           >
-            {[...main, ...extra.filter((n) => n.href !== "/upload")].map((n) => {
-              const on = isActive(path, n.href);
+            {NAV_GROUPS.map((n) => {
+              const on = active === n.id;
               return (
                 <Link
-                  key={n.href}
+                  key={n.id}
                   href={n.href}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "relative flex shrink-0 items-center gap-2 px-3 py-[22px] text-[14.5px] leading-none font-semibold whitespace-nowrap no-underline transition-colors max-xl:px-2 max-xl:text-[14px]",
-                    on ? "text-lime" : "text-body hover:text-ink",
+                    "relative flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-[15px] leading-none font-semibold whitespace-nowrap no-underline transition-colors",
+                    on ? "text-on-act" : "text-body hover:bg-tint hover:text-ink",
                   )}
                 >
-                  {n.more ? n.short : n.label}
-                  {on && <i className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-lime" aria-hidden />}
+                  {on && (
+                    <motion.i
+                      layoutId="nav-pill"
+                      className="absolute inset-0 -z-[1] rounded-full bg-act-a"
+                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                      aria-hidden
+                    />
+                  )}
+                  <Icon name={n.icon as IconName} className="size-[18px]" strokeWidth={on ? 2.3 : 1.9} />
+                  {n.label}
                 </Link>
               );
             })}
@@ -128,68 +117,30 @@ export function Navbar() {
         </div>
       </header>
 
-      {/* phones: the main places in a bottom bar, the rest under More */}
+      {/* phones: the five sections in a bottom bar */}
       <nav
         aria-label="Sections"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-0.5 border-t border-line bg-card px-1.5 pt-1.5 pb-[calc(6px+env(safe-area-inset-bottom))] sm:hidden"
       >
-        {phoneMain.map((n) => {
-          const on = isActive(path, n.href);
+        {NAV_GROUPS.map((n) => {
+          const on = active === n.id;
           return (
             <Link
-              key={n.href}
+              key={n.id}
               href={n.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "grid min-h-[52px] content-center justify-items-center gap-1 rounded-[12px] px-0.5 text-[11.5px] leading-tight font-semibold no-underline",
+                "relative grid min-h-[52px] content-center justify-items-center gap-1 rounded-[12px] px-0.5 text-[11.5px] leading-tight font-semibold no-underline",
                 on ? "text-lime" : "text-muted",
               )}
             >
-              <Icon name={(n.icon || "home") as IconName} className="size-[22px]" strokeWidth={on ? 2.3 : 1.8} />
-              {n.short}
+              {on && <motion.i layoutId="nav-dot" className="absolute top-0 h-[3px] w-8 rounded-b-full bg-lime" aria-hidden />}
+              <Icon name={n.icon as IconName} className="size-[22px]" strokeWidth={on ? 2.3 : 1.8} />
+              {n.label}
             </Link>
           );
         })}
-        <button
-          type="button"
-          aria-expanded={more}
-          aria-controls="more-menu"
-          onClick={() => setMore((v) => !v)}
-          className={cn(
-            "grid min-h-[52px] cursor-pointer content-center justify-items-center gap-1 rounded-[12px] text-[11.5px] font-semibold",
-            more || moreActive ? "text-lime" : "text-muted",
-          )}
-        >
-          <Icon name="menu" className="size-[22px]" strokeWidth={1.8} />
-          More
-        </button>
       </nav>
-      <AnimatePresence>
-        {more && (
-          <motion.div
-            id="more-menu"
-            initial={{ y: 24, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 24, opacity: 0 }}
-            transition={{ duration: 0.22 }}
-            className="fixed inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-30 grid grid-cols-2 gap-1 rounded-[16px] p-2 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.35)] surface sm:hidden"
-          >
-            {phoneMore.map((n) => (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={cn(
-                  "flex min-h-[46px] items-center gap-2.5 rounded-xl px-3.5 text-[15px] font-semibold no-underline",
-                  isActive(path, n.href) ? "bg-tint text-lime" : "text-body",
-                )}
-              >
-                <Icon name={(n.icon || "home") as IconName} className="size-[18px]" />
-                {n.label}
-              </Link>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
     </>
   );
 }

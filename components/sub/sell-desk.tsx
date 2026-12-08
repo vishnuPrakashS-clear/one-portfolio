@@ -270,7 +270,7 @@ function SellTicketCard({ live }: { live: LiveQuotes | null }) {
 }
 
 /** live prices (on demand) shared by the rebalance planner and the sell ticket */
-export function SellDesk() {
+export function SellDesk({ view }: { view: "buy" | "sell" | "rebalance" }) {
   const { S } = usePortfolio();
   const [live, setLive] = useState<LiveQuotes | null>(null),
     [busy, setBusy] = useState(false),
@@ -295,7 +295,12 @@ export function SellDesk() {
     anyOpen = live && Object.values(live.quotes).some((q) => q.open);
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 rounded-[18px] bg-card p-4 shadow-[inset_0_0_0_1px_var(--color-line)]">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-3 rounded-[18px] bg-card p-4 shadow-[inset_0_0_0_1px_var(--color-line)]",
+          view === "buy" && "hidden",
+        )}
+      >
         <button type="button" className="btn btn-primary" onClick={() => void get()} disabled={busy}>
           <Icon name="refresh" className={busy ? "animate-spin" : ""} />
           {busy ? "Getting prices…" : live ? "Refresh live prices" : "Get live prices"}
@@ -316,22 +321,24 @@ export function SellDesk() {
           )}
         </span>
       </div>
-      <PickCard />
-      <SellTicketCard live={live} />
-      <RebalanceCard
-        live={
-          live
-            ? {
-                prices: Object.fromEntries(
-                  Object.entries(live.quotes)
-                    .filter(([, v]) => v.currency.toUpperCase() === "USD")
-                    .map(([k, v]) => [k, v.price]),
-                ),
-                fx: live.fx?.rate || S.settings.fx,
-              }
-            : null
-        }
-      />
+      {view === "buy" && <PickCard />}
+      {view === "sell" && <SellTicketCard live={live} />}
+      {view === "rebalance" && (
+        <RebalanceCard
+          live={
+            live
+              ? {
+                  prices: Object.fromEntries(
+                    Object.entries(live.quotes)
+                      .filter(([, v]) => v.currency.toUpperCase() === "USD")
+                      .map(([k, v]) => [k, v.price]),
+                  ),
+                  fx: live.fx?.rate || S.settings.fx,
+                }
+              : null
+          }
+        />
+      )}
     </>
   );
 }

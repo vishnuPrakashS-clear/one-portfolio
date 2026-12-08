@@ -7,6 +7,7 @@ import { CATEGORIES, CAT_ORDER } from "@/constants";
 import { answer, topicOf, TOPICS, type LocalAnswer, type Topic } from "@/lib/ask-local";
 import { Icon } from "@/components/sub/icon";
 import { cn } from "@/lib/utils";
+import { AiTake } from "@/components/screens/home";
 import { goalCalc } from "@/lib/model";
 import { hasAbroad, health, holdingRows, monthlySplit } from "@/lib/core/abroad";
 import { TODAY } from "@/lib/dates";
@@ -166,6 +167,7 @@ Question: ${question}`;
           </p>
         )}
       </Card>
+      <AiTake />
     </>
   );
 }

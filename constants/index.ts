@@ -74,30 +74,82 @@ export const RATE_NAMES = ["Cautious", "Likely", "Strong"] as const;
 export const GOAL_COLOR = "#00b386";
 export const GOAL_LITE = "#c4f25a";
 
-export interface NavItem {
+/** one place inside a section, shown as a tab at the top of the section */
+export interface NavTab {
   href: string;
   label: string;
-  short: string;
+  /** the name on phones, where all tabs share one row */
+  short?: string;
+  /** a few words under the tab name on wide screens */
+  note: string;
   color?: string;
-  more?: boolean;
-  moreOnPhone?: boolean;
   /** an Icon name */
   icon?: string;
 }
-export const NAV: NavItem[] = [
-  { href: "/", label: "Home", short: "Home", icon: "home" },
-  { href: "/funds", label: "Mutual funds", short: "Funds", color: CATEGORIES.funds.hex, icon: "pie" },
-  { href: "/stocks", label: "Stocks", short: "Stocks", color: CATEGORIES.stocks.hex, icon: "trend" },
-  { href: "/bonds", label: "Bonds", short: "Bonds", color: CATEGORIES.bonds.hex, icon: "layers", moreOnPhone: true },
-  { href: "/abroad", label: "US stocks", short: "US", color: CATEGORIES.abroad.hex, icon: "world", moreOnPhone: true },
-  { href: "/health", label: "Insights", short: "Insights", icon: "pulse", moreOnPhone: true },
-  { href: "/future", label: "Future & goals", short: "Future", icon: "sparkles" },
-  { href: "/plan", label: "Monthly plan", short: "Plan", more: true, icon: "calendar" },
-  { href: "/tax", label: "Sell & tax", short: "Tax", more: true, icon: "receipt" },
-  { href: "/checklist", label: "Checklist", short: "Checklist", more: true, icon: "list" },
-  { href: "/ask", label: "Ask", short: "Ask", more: true, icon: "chat" },
-  { href: "/upload", label: "Upload", short: "Upload", more: true, icon: "upload" },
+/** the five sections of the app; each owns the pages whose paths start with one of its tabs (or its own href) */
+export interface NavGroup {
+  id: "home" | "holdings" | "insights" | "plan" | "future";
+  href: string;
+  label: string;
+  icon: string;
+  tabs: NavTab[];
+  /** other paths that belong here without a tab of their own */
+  also?: string[];
+}
+export const NAV_GROUPS: NavGroup[] = [
+  { id: "home", href: "/", label: "Home", icon: "home", tabs: [] },
+  {
+    id: "holdings",
+    href: "/funds",
+    label: "Holdings",
+    icon: "pie",
+    tabs: [
+      { href: "/funds", label: "Mutual funds", short: "Funds", note: "Groww & folios", color: CATEGORIES.funds.hex, icon: "pie" },
+      { href: "/stocks", label: "Stocks", note: "Groww · Zerodha · INDmoney", color: CATEGORIES.stocks.hex, icon: "trend" },
+      { href: "/bonds", label: "Bonds", note: "Wint & IndiaBonds", color: CATEGORIES.bonds.hex, icon: "layers" },
+      { href: "/abroad", label: "US stocks", short: "US", note: "INDmoney", color: CATEGORIES.abroad.hex, icon: "world" },
+    ],
+  },
+  {
+    id: "insights",
+    href: "/health",
+    label: "Insights",
+    icon: "pulse",
+    tabs: [
+      { href: "/health", label: "Health check", short: "Health", note: "Score and to-do list", icon: "pulse" },
+      { href: "/tax", label: "Tax", note: "Gains and long-term dates", icon: "receipt" },
+      { href: "/ask", label: "Ask", note: "Quick answers", icon: "chat" },
+    ],
+  },
+  {
+    id: "plan",
+    href: "/plan",
+    label: "Plan",
+    icon: "calendar",
+    tabs: [
+      { href: "/plan", label: "US & global", short: "US & global", note: "Buy, sell, rebalance", icon: "world" },
+      { href: "/checklist", label: "Checklist", note: "Jobs through the year", icon: "list" },
+    ],
+  },
+  { id: "future", href: "/future", label: "Future", icon: "sparkles", tabs: [], also: ["/goals"] },
 ];
+const norm = (p: string) => (p.replace(/\/+$/, "") || "/").replace(/^\/one-portfolio(?=\/|$)/, "") || "/";
+/** the section a path belongs to (the upload page belongs to none) */
+export function groupOf(path: string): NavGroup | null {
+  const p = norm(path);
+  if (p === "/") return NAV_GROUPS[0];
+  return (
+    NAV_GROUPS.find(
+      (g) => g.id !== "home" && [g.href, ...g.tabs.map((t) => t.href), ...(g.also || [])].some((h) => p === h || p.startsWith(h + "/")),
+    ) || null
+  );
+}
+/** the tab of its section a path is on */
+export function tabOf(path: string): NavTab | null {
+  const p = norm(path),
+    g = groupOf(p);
+  return g?.tabs.find((t) => p === t.href || p.startsWith(t.href + "/")) || null;
+}
 
 /** goal amounts and extra monthly amounts offered as chips (no typing) */
 export const GOAL_AMOUNTS = [1e6, 2.5e6, 5e6, 1e7, 2e7, 5e7];

@@ -15,6 +15,7 @@ import { useTheme } from "@/lib/theme";
 import { Card, CardHead, Chip } from "@/components/sub/ui";
 import { Icon } from "@/components/sub/icon";
 import { YearRing, type RingMonth } from "@/components/sub/year-ring";
+import { GameLayer } from "@/components/sub/game-layer";
 import { cn } from "@/lib/utils";
 
 const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -343,6 +344,7 @@ export function ChecklistScreen() {
           {due && ` The next job is due by ${fmtDate(due)}.`}
         </p>
       </Card>
+      <GameLayer />
     </>
   );
 }

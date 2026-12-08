@@ -5,15 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { usePortfolio } from "@/components/providers/portfolio-provider";
 import { useUi } from "@/components/providers/ui-provider";
 import { CATEGORIES, CAT_ORDER } from "@/constants";
-import { goalCalc, projectAll, weightedRate } from "@/lib/model";
+import { goalCalc, weightedRate } from "@/lib/model";
 import { fmtDate, ist, longDate, monthLong, monthShort, nextRefresh, TODAY } from "@/lib/dates";
 import { pct1 } from "@/lib/format";
 import { useMoney } from "@/lib/use-money";
 import { Card, CardHead, Empty, Hero, Summary } from "@/components/sub/ui";
 import { CountUp } from "@/components/sub/count-up";
 import { Legend, StackChart, ValueChart } from "@/components/sub/charts";
-import { GameLayer } from "@/components/sub/game-layer";
-import { Icon } from "@/components/sub/icon";
+import { Icon, type IconName } from "@/components/sub/icon";
 import { useNow } from "@/lib/hooks";
 import { VERDICTS } from "./goals";
 import { grow } from "@/lib/future";
@@ -96,7 +95,7 @@ function Replay() {
   );
 }
 
-function PricesCard() {
+export function PricesCard() {
   const { S, refreshNow } = usePortfolio(),
     { showResult } = useUi(),
     now = useNow();
@@ -143,7 +142,7 @@ function PricesCard() {
   );
 }
 
-function AiTake() {
+export function AiTake() {
   const { model, ai, S } = usePortfolio(),
     { s } = useMoney();
   const [q, setQ] = useState(""),
@@ -245,8 +244,7 @@ export function HomeScreen() {
   const gain = gainCats.length ? gainCats.reduce((a, c) => a + (c.gain as number), 0) : null,
     known = gainCats.reduce((a, c) => a + c.cost, 0);
   const goal = S?.settings.goal,
-    r = goal ? goalCalc(model, goal) : null,
-    tenY = projectAll(model, 1, 10);
+    r = goal ? goalCalc(model, goal) : null;
   const layers = CAT_ORDER.filter((id) => model.cats[id].covered).map((id) => ({
     name: CATEGORIES[id].name,
     color: CATEGORIES[id].hex,
@@ -285,7 +283,10 @@ export function HomeScreen() {
         ]}
       />
       <Card>
-        <CardHead title="Your investments" />
+        <CardHead
+          title="Your investments"
+          right={model.sip > 0 ? <span className="chip">{m(model.sip)} going in a month</span> : undefined}
+        />
         <ul className="grid">
           {CAT_ORDER.filter((id) => model.cats[id].items.length).map((id) => {
             const c = model.cats[id],
@@ -303,6 +304,7 @@ export function HomeScreen() {
                     <b className="block truncate text-[14.5px] font-medium text-ink">{cat.name}</b>
                     <span className="block text-[12.5px] text-muted">
                       {c.items.length} holding{c.items.length === 1 ? "" : "s"} · {((100 * c.value) / model.total).toFixed(0)}% of all
+                      {c.sip > 0 && <span className="text-body"> · {m(c.sip)} a month</span>}
                     </span>
                   </span>
                   <span className="text-right">
@@ -320,11 +322,17 @@ export function HomeScreen() {
           })}
         </ul>
       </Card>
-      <Card>
-        <CardHead
-          title="By kind of investment"
-          note={`Month-end value of each kind of investment for the holdings with purchase dates (${Math.round(coverage * 100)}% of your money). The dashed line is what you put in.`}
-        />
+      <details className="group card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+          <span className="grid gap-0.5">
+            <b className="font-display text-[17px] font-semibold text-ink">Growth by kind of investment</b>
+            <span className="text-[13px] text-muted">Month-end value of each kind, with a replay of the last 12 months</span>
+          </span>
+          <Icon name="chevron" className="text-muted transition group-open:rotate-90" />
+        </summary>
+        <p className="note">
+          For the holdings with purchase dates ({Math.round(coverage * 100)}% of your money). The dashed line is what you put in.
+        </p>
         <StackChart
           months={model.months}
           layers={layers}
@@ -337,110 +345,42 @@ export function HomeScreen() {
           <Replay />
         </div>
         <HistNote />
-      </Card>
-      <div className="grid gap-5 md:grid-cols-2">
-        <Link href="/future#goal" className="card no-underline transition hover:-translate-y-[3px] hover:shadow-[var(--shadow-lift)]">
-          <CardHead title={goal ? `Goal: ${s(goal.amt)} by ${goal.year}` : "Will you reach your goal?"} />
-          {goal && r ? (
-            <>
-              <p
-                className="grid gap-1 rounded-2xl px-4 py-3.5"
-                style={{ background: VERDICTS[r.level].wash, boxShadow: `inset 3px 0 0 ${VERDICTS[r.level].color}` }}
-              >
-                <b className="font-display text-[17px] font-semibold" style={{ color: VERDICTS[r.level].color }}>
-                  {VERDICTS[r.level].title}
-                </b>
-                <span className="num text-[13.5px] text-body">with {m(r.sip)} going in each month</span>
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {(["Cautious", "Likely", "Strong"] as const).map((k, i) => (
-                  <div
-                    key={k}
-                    className={`grid gap-0.5 rounded-xl px-3 py-2.5 ${i === 1 ? "bg-gain-wash shadow-[inset_0_0_0_1px_var(--color-gain)]" : "bg-tint"}`}
-                  >
-                    <span className="text-[12px] text-muted">
-                      {k} by {goal.year}
-                    </span>
-                    <b
-                      className={`num font-display font-bold ${r.v[i] >= goal.amt ? "text-gain-ink" : "text-ink"} ${i === 1 ? "text-[18px]" : "text-[15px]"}`}
-                    >
-                      {s(r.v[i])}
-                    </b>
-                  </div>
-                ))}
-              </div>
-              <span className="text-[13.5px] font-semibold text-ink">Change the goal or try a bigger SIP →</span>
-            </>
-          ) : (
-            <>
-              <p className="text-[14.5px] text-body">
-                In 10 years at likely rates, with today&apos;s monthly investing, your money could be about{" "}
-                <b className="text-ink">{s(tenY)}</b>.
-              </p>
-              <span className="btn btn-primary justify-self-start">Pick a goal</span>
-            </>
-          )}
-        </Link>
-        <Card delay={0.05}>
-          <CardHead title="Going in every month" note="Read from your order history, not typed in.." />
-          <ul className="grid">
-            {CAT_ORDER.filter((id) => model.cats[id].items.length).map((id) => (
-              <li
-                key={id}
-                className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-start gap-3 border-b border-rule py-2.5 text-[14.5px] [&>span:first-child]:mt-1.5"
-              >
-                <span className="size-2.5 rounded-full" style={{ background: CATEGORIES[id].hex }} />
-                <span className="min-w-0">
-                  {id === "abroad" ? "US stocks" : CATEGORIES[id].name}
-                  <span className="block text-[12px] text-muted">{model.cats[id].sipSrc}</span>
-                </span>
-                <b className="num font-display font-semibold">{model.cats[id].sip ? m(model.cats[id].sip) : "—"}</b>
-              </li>
-            ))}
-            <li className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-3 border-t border-line pt-2.5 font-semibold">
-              <span />
-              <span>Total</span>
-              <b className="num font-display text-[17px]">{m(model.sip)}</b>
-            </li>
-          </ul>
-        </Card>
-      </div>
-      <Link
-        href="/future"
-        className="card grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 no-underline transition hover:shadow-[var(--shadow-lift)]"
-      >
-        <span className="grid size-10 place-items-center rounded-full bg-gain-wash text-lime">
-          <Icon name="sparkles" className="size-5" />
-        </span>
-        <span className="grid min-w-0 gap-0.5">
-          <b className="text-[15.5px] font-semibold text-ink">
-            Your money in 10 years: about {s(grow(model.total, model.sip, 10, weightedRate(model, 1)).value)}
-          </b>
-          <span className="truncate text-[13px] text-muted">
-            At {m(model.sip)} a month. Slide the amount, years and yearly step-up to see 5, 15 or 25 years
-          </span>
-        </span>
-        <Icon name="chevron" className="text-muted" />
-      </Link>
-      <Link
-        href="/health"
-        className="card grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 no-underline transition hover:shadow-[var(--shadow-lift)]"
-      >
-        <span className="grid size-10 place-items-center rounded-full bg-gain-wash text-lime">
-          <Icon name="pulse" className="size-5" />
-        </span>
-        <span className="grid min-w-0 gap-0.5">
-          <b className="text-[15.5px] font-semibold text-ink">Portfolio insights</b>
-          <span className="truncate text-[13px] text-muted">
-            Diversification score, fund overlap, report cards for every fund and stock, and your plan
-          </span>
-        </span>
-        <Icon name="chevron" className="text-muted" />
-      </Link>
-      <GameLayer />
-      <div className="grid gap-5 md:grid-cols-2">
-        <PricesCard />
-        <AiTake />
+      </details>
+      <div className="grid grid-cols-4 gap-3.5 max-lg:grid-cols-2">
+        {[
+          {
+            href: "/future#goal",
+            icon: "flag",
+            k: goal ? `Goal ${s(goal.amt)} by ${goal.year}` : "Your goal",
+            v: goal && r ? VERDICTS[r.level].title : "Pick a goal",
+            sub: goal && r ? `Likely ${s(r.v[1])}` : "See if you'll get there",
+            tone: goal && r ? VERDICTS[r.level].color : undefined,
+          },
+          {
+            href: "/future",
+            icon: "sparkles",
+            k: "In 10 years",
+            v: s(grow(model.total, model.sip, 10, weightedRate(model, 1)).value),
+            sub: `at ${m(model.sip)} a month`,
+          },
+          { href: "/health", icon: "pulse", k: "Health check", v: "Score & to-do", sub: "Overlap, costs, what to fix" },
+          { href: "/plan", icon: "calendar", k: "Plan", v: "Buy · sell · rebalance", sub: "US & global, with live prices" },
+        ].map((t) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            className="card grid content-start gap-1.5 p-4 no-underline transition hover:-translate-y-[2px] hover:shadow-[var(--shadow-lift)]"
+          >
+            <span className="flex items-center gap-2 text-[13px] font-medium text-muted">
+              <Icon name={t.icon as IconName} className="size-4 text-lime" />
+              {t.k}
+            </span>
+            <b className="num font-display text-[19px] leading-tight font-semibold" style={{ color: t.tone || "var(--color-ink)" }}>
+              {t.v}
+            </b>
+            <span className="text-[12.5px] text-muted">{t.sub}</span>
+          </Link>
+        ))}
       </div>
     </>
   );

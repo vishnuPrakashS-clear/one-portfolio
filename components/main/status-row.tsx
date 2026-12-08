@@ -16,7 +16,7 @@ const SRC_NAME: Record<string, string> = {
   ib: "IndiaBonds statement",
   ibcf: "IndiaBonds cash flows",
 };
-/** a warning when the newest report is more than two weeks old, so sales and buys since then are clearly not counted */
+/** how fresh the data is, in one small line; amber with an Update link once the newest report is over two weeks old */
 function DataAge() {
   const { S, locked } = usePortfolio();
   const I = S?.india;
@@ -27,27 +27,30 @@ function DataAge() {
   if (!dates.length) return null;
   const newest = dates.sort().at(-1)!;
   const days = Math.floor((Date.parse(TODAY()) - Date.parse(newest)) / 864e5);
-  if (days <= 14) return null;
-  const old = Object.entries(I.src || {})
+  const old = days > 14;
+  const list = Object.entries(I.src || {})
     .filter(([, v]) => (v as { asOf?: string } | undefined)?.asOf)
-    .map(([k, v]) => `${SRC_NAME[k] || k} (${fmtDate((v as { asOf: string }).asOf)})`);
+    .map(([k, v]) => `${SRC_NAME[k] || k}: ${fmtDate((v as { asOf: string }).asOf)}`);
   return (
-    <div
+    <span
       role="note"
-      className="mt-2.5 grid gap-x-4 gap-y-2 rounded-[16px] bg-warn-wash px-4 py-3 text-[14px] text-body shadow-[inset_0_0_0_1px_var(--color-warn)] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+      title={[`CDSL/NSDL statement: ${fmtDate(I.asOf)}`, ...list].join("\n")}
+      className={cn(
+        "flex min-w-0 items-center gap-2 rounded-full px-3 py-1 text-[12.5px] shadow-[inset_0_0_0_1px_var(--color-line)] max-sm:text-[11.5px]",
+        old ? "bg-warn-wash text-warn-ink shadow-[inset_0_0_0_1px_var(--color-warn)]" : "bg-card text-muted",
+      )}
     >
-      <span>
-        <b className="text-warn-ink">
-          Your holdings are as of {fmtDate(newest)}, {days} days ago.
-        </b>{" "}
-        Anything you bought or sold since then isn&apos;t counted. Upload the latest reports: CDSL/NSDL statement ({fmtDate(I.asOf)})
-        {old.length ? `, ${old.join(", ")}` : ""}.
+      <Icon name="clock" className="size-3.5 shrink-0" />
+      <span className="truncate">
+        Data from {fmtDate(newest)}
+        {old ? ` · ${days} days old` : ""}
       </span>
-      <Link href="/upload" className="btn btn-primary justify-self-start">
-        <Icon name="upload" />
-        Upload newer reports
-      </Link>
-    </div>
+      {old && (
+        <Link href="/upload" className="shrink-0 font-semibold text-warn-ink underline underline-offset-2">
+          Update
+        </Link>
+      )}
+    </span>
   );
 }
 
@@ -56,16 +59,21 @@ export function StatusRow() {
   const { status, banner } = usePortfolio();
   return (
     <>
-      <DataAge />
-      <div className="flex min-h-[30px] justify-end pt-2.5" role="status" aria-live="polite">
-        <span className="flex min-w-0 items-baseline gap-2 rounded-full bg-card px-2.5 py-1 text-[12.5px] text-muted shadow-[inset_0_0_0_1px_var(--color-line)] max-sm:text-[11.5px]">
+      <div className="flex min-h-[30px] items-center justify-between gap-2 pt-2.5">
+        <DataAge />
+        <span
+          role="status"
+          aria-live="polite"
+          className="ml-auto flex min-w-0 items-baseline gap-2 rounded-full bg-card px-2.5 py-1 text-[12.5px] text-muted shadow-[inset_0_0_0_1px_var(--color-line)] max-sm:text-[11.5px]"
+        >
           <span
             className={cn(
               "inline-block size-2 shrink-0 -translate-y-px rounded-full",
               status.kind === "ok" ? "bg-gain" : status.kind === "err" ? "bg-loss" : "bg-warn",
             )}
           />
-          <span className="min-w-0">{status.text}</span>
+          <span className="min-w-0 truncate max-sm:hidden">{status.text}</span>
+          <span className="sm:hidden">{status.text.split(" · ")[0].replace(" to your account", "")}</span>
         </span>
       </div>
       {banner && (

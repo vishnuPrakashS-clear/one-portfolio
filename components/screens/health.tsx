@@ -226,8 +226,8 @@ export function HealthScreen() {
 
       {X && A && (
         <>
-          <Breakdown A={X} />
           <Actions A={X} scope={scope} onTab={setScope} />
+          <Breakdown A={X} />
           {load.data && <PlanCards A={A} D={load.data} scope={scope} />}
           <Mix A={X} s={s} />
           <TopCompanies A={X} s={s} />
